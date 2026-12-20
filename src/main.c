@@ -1209,6 +1209,18 @@ static void read_cfg_from_eeprom(Data *d) {
     }
 
     if (read_ok) {
+        // The 1.3.0–1.3.2 layout ends at byte 282. The delay occupies the two padding
+        // bytes in its last EEPROM word. Only adapt this exact pair of layouts in RAM.
+#if REFLOATCONFIG_SIGNATURE == 1515515682 && SERIALIZED_CONFIG_LENGTH == 284
+        uint8_t *bytes = (uint8_t *) buffer;
+        int32_t index = 0;
+        if (buffer_get_uint32(bytes, &index) == 421162011) {
+            index = 0;
+            buffer_append_uint32(bytes, REFLOATCONFIG_SIGNATURE, &index);
+            index = 282;
+            buffer_append_uint16(bytes, 0, &index);
+        }
+#endif
         if (!confparser_deserialize_refloatconfig((uint8_t *) buffer, &d->float_conf)) {
             log_error("Failed to deserialize config, using defaults.");
             confparser_set_defaults_refloatconfig(&d->float_conf);
